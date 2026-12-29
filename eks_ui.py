@@ -23,7 +23,6 @@ RED=COLORS["ERROR"]
 MUTED=COLORS["MUTED"]
 AMBER=COLORS["WARNING"]
 
-
 class Spin(QSpinBox):
     def wheelEvent(self,event):event.ignore()
 class DoubleSpin(QDoubleSpinBox):
