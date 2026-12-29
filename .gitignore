@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.py[cod]
+build/
+dist/
+Output/
+*.spec
+*.exe
+*.whl
+config.json
+config.backup.json
+.env
+*.log
+ci-installer/
+release-assets/

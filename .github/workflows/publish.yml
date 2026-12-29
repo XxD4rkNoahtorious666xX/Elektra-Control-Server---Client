@@ -1,0 +1,122 @@
+name: Elektra - bygg og publiser Client
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Versjonsokning
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+
+permissions:
+  contents: read
+
+concurrency:
+  group: elektra-ecc-publish-main
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      skip: ${{ steps.version.outputs.skip }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Bestem versjon
+        id: version
+        env:
+          GH_TOKEN: ${{ secrets.ELEKTRA_PUBLISH_TOKEN }}
+          BUMP: ${{ inputs.bump || 'auto' }}
+        run: python scripts/publish_launcher.py prepare --bump "$BUMP"
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.skip == 'false'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      APP_VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Installer Inno Setup
+        shell: pwsh
+        run: |
+          $candidates = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe",
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 7\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+          )
+          $compiler = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $compiler) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup-installering feilet" }
+            $compiler = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $compiler) { throw "Finner ikke ISCC.exe" }
+          Split-Path $compiler | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Sett versjon
+        shell: pwsh
+        run: |
+          python scripts/publish_launcher.py apply-version "$env:APP_VERSION"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Bygg og test klient
+        shell: pwsh
+        run: |
+          cmd.exe /d /c "build.bat < nul"
+          if ($LASTEXITCODE -ne 0) { throw "build.bat feilet" }
+      - name: Kontroller installer
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem -LiteralPath Output -File -Filter "*.exe")
+          if ($files.Count -ne 1) { throw "Forventet nøyaktig én installer" }
+          $info = $files[0].VersionInfo
+          $actual = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart).$($info.FilePrivatePart)"
+          if ($actual -ne "$($env:APP_VERSION).0") { throw "Feil installerversjon: $actual" }
+          New-Item -ItemType Directory -Force ci-installer | Out-Null
+          Copy-Item -LiteralPath $files[0].FullName -Destination "ci-installer/ecc_Setup.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ecc-installer
+          path: ci-installer/ecc_Setup.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  publish:
+    needs: [plan, build]
+    if: needs.plan.outputs.publish == 'true' && needs.plan.outputs.skip == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: ecc-installer
+          path: release-assets
+      - name: Publiser og oppdater Launcher-katalog
+        env:
+          GH_TOKEN: ${{ secrets.ELEKTRA_PUBLISH_TOKEN }}
+          APP_VERSION: ${{ needs.plan.outputs.version }}
+        run: python scripts/publish_launcher.py publish "$APP_VERSION" release-assets/ecc_Setup.exe
