@@ -23,6 +23,7 @@ RED=COLORS["ERROR"]
 MUTED=COLORS["MUTED"]
 AMBER=COLORS["WARNING"]
 
+
 class Spin(QSpinBox):
     def wheelEvent(self,event):event.ignore()
 class DoubleSpin(QDoubleSpinBox):
@@ -299,7 +300,7 @@ class SettingsPanel(QWidget):
         net=tab("Nettverk")
         f=subsection(net,"Serverforbindelse");self.field(f,"transport","Metode",combo(["TCP","E-Link"]))
         self.field(f,"server_host","Server-IP / vertsnavn",line());self.field(f,"server_port","TCP-port",spin(12000))
-        net.addWidget(label("MP3-opplasting bruker TCP. E-Link kobler til via serverens E-Link-ID.","Muted",True))
+        net.addWidget(label("MP3-opplasting bruker valgt tilkoblingsmetode. E-Link kobler til via serverens E-Link-ID.","Muted",True))
         link=tab("E-Link");f=subsection(link,"Oppdagelse og tilkobling")
         self.field(f,"elink_id","Egen ID",line())
         self.field(f,"elink_server_id","Serverens ID",line())

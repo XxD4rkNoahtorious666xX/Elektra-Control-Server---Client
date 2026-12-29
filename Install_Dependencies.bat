@@ -21,10 +21,13 @@ if defined ELINK_WHEEL (
     "%PY%" -m pip install "%ELINK_WHEEL%"
     if errorlevel 1 goto fail
 ) else (
-    "%PY%" -m pip install "elektra-elink @ git+https://github.com/XxD4rkNoahtorious666xX/ELink-library.git@df182e4"
-    if errorlevel 1 goto fail
+    "%PY%" -c "from elink import ELink, StreamEvent, _native; assert hasattr(ELink, 'receive_event')" >nul 2>&1
+    if errorlevel 1 (
+        "%PY%" -m pip install "vendor\E-Link_v0.3.0_TCP.zip"
+        if errorlevel 1 goto fail
+    )
 )
-"%PY%" -c "from PySide6.QtWidgets import QApplication; from elink import ELink, _native; import serial; print('Client dependencies OK')"
+"%PY%" -c "from PySide6.QtWidgets import QApplication; from elink import ELink, StreamEvent, _native; assert hasattr(ELink, 'receive_event'); import serial; print('Client dependencies OK')"
 if errorlevel 1 goto fail
 exit /b 0
 :fail

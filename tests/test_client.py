@@ -76,9 +76,12 @@ class TransportTests(unittest.TestCase):
             def __init__(self,*args,**kw):self.cfg=(args,kw);self.sent=None
             def add_connection(self,target):self.target=target
             def start(self):return True
-            def is_connected(self,target):return target==self.target
-            def send(self,target,message):self.sent=message;return True
-            def receive(self,timeout):return self.target,{"request_id":self.sent["request_id"],"success":True,"result":{"ok":True}}
+            def get_session(self,target):return 1 if target==self.target else None
+            def send(self,target,message,session=None):self.sent=json.loads(message);return True
+            def receive_event(self,timeout):
+                from elink import StreamEvent
+                message={"request_id":self.sent["request_id"],"success":True,"result":{"ok":True}}
+                return StreamEvent("data",self.target,1,encode(message)+b"\n")
             def stop(self):pass
         with patch("eks_protocol.load_elink",return_value=FakeLink):
             cfg=validate({"elink_token":"test-token"},"Client")
