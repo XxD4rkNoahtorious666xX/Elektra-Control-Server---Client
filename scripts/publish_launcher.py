@@ -11,7 +11,7 @@ import time
 
 ROOT = Path(__file__).resolve().parent.parent
 TARGET = "XxD4rkNoahtorious666xX/ElektraLauncher"
-SOURCE = "XxD4rkNoahtorious666xX/Elektra-Control-Server-Client"
+SOURCE = "XxD4rkNoahtorious666xX/Elektra-Control-Server---Client"
 ENDPOINT = f"repos/{TARGET}/contents/programs.json"
 ID = "ecc"
 APP_ID = "Elektra.ControlServer.Client"
