@@ -21,24 +21,26 @@ class PublishTests(unittest.TestCase):
         with self.assertRaises(ValueError):p.update(raw,"1.0.0","c"*40,"d"*64,123)
 
     def test_apply_version(self):
+        original_version = p.base_version()
         with tempfile.TemporaryDirectory() as tmp:
             tmp=Path(tmp)
             for filename in ("version.txt","installer.iss"):shutil.copyfile(p.ROOT/filename,tmp/filename)
             with patch.object(p,"ROOT",tmp):
-                self.assertEqual(p.base_version(),(1,0,0))
+                self.assertEqual(p.base_version(), original_version)
                 p.apply_version("3.4.5")
                 self.assertEqual(p.base_version(),(3,4,5))
                 self.assertIn("filevers=(3, 4, 5, 0)",(tmp/"version.txt").read_text())
                 self.assertIn("VersionInfoVersion=3.4.5.0",(tmp/"installer.iss").read_text(encoding="utf-8-sig"))
 
     def test_plan_without_secret_builds_only(self):
+        expected_version = p.fmt(p.base_version())
         with tempfile.TemporaryDirectory() as tmp:
             output=Path(tmp)/"output"
             env={"GITHUB_REPOSITORY":p.SOURCE,"GITHUB_REF":"refs/heads/main","GITHUB_SHA":"a"*40,"GITHUB_OUTPUT":str(output),"GH_TOKEN":""}
             with patch.dict(os.environ,env,clear=True):
                 p.prepare("auto")
             self.assertIn("publish=false",output.read_text())
-            self.assertIn("version=1.0.0",output.read_text())
+            self.assertIn(f"version={expected_version}\n",output.read_text())
 
     def test_next_version(self):
         self.assertEqual(p.choose_version((1,0,0),(1,2,3),"patch"),(1,2,4))
